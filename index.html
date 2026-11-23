@@ -75,6 +75,35 @@
   .sb-cell span{display:block;font-size:11.5px;color:var(--grey);margin-top:1px}
   .sb-cell.hl b{color:var(--red)}
   .sb-foot{margin-top:10px;padding-top:9px;border-top:1px solid #f1eee9;font-size:12px;color:var(--grey)}
+  .recap{padding:13px 13px 8px}
+  .rc-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:10px}
+  .rc-tabs button{border:none;background:none;border-radius:8px;padding:8px 2px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-2);cursor:pointer}
+  .rc-tabs button.sel{background:var(--ink);color:#fff}
+  .rc-row{border-top:1px solid #f1eee9;padding:10px 2px 9px;cursor:pointer}
+  .rc-row:first-of-type{border-top:none}
+  .rc-top{display:flex;align-items:baseline;gap:8px}
+  .rc-lab{font-weight:700;font-size:14.5px;color:var(--ink);flex:1;min-width:0}
+  .rc-lab span{display:block;font-weight:400;font-size:11.5px;color:var(--grey)}
+  .rc-num{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;line-height:1;color:var(--red);white-space:nowrap}
+  .rc-num small{font-size:12px;font-weight:700;color:var(--grey);margin-left:3px}
+  .rc-time{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;color:var(--ink);white-space:nowrap;min-width:52px;text-align:right}
+  .rc-bar{height:5px;background:#f1eee9;border-radius:3px;margin:7px 0 6px;overflow:hidden}
+  .rc-bar i{display:block;height:100%;background:var(--red);border-radius:3px}
+  .rc-mix{font-size:12.5px;color:var(--ink-2);line-height:1.45}
+  .rc-mix .up{color:var(--ok);font-weight:700}.rc-mix .down{color:#b8860b;font-weight:700}
+  .rc-row.vide .rc-lab{color:var(--grey);font-weight:600}
+  .rc-row.vide{padding:7px 2px;cursor:default}
+  .rc-det{display:none;margin-top:8px;padding:9px 10px;background:var(--paper);border-radius:9px;font-size:12.5px}
+  .rc-row.open .rc-det{display:block}
+  .rc-det div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+  .rc-det b{font-weight:600;white-space:nowrap}
+  .rc-more{display:block;width:100%;margin:4px 0 4px;padding:9px;background:none;border:1.5px dashed var(--line);border-radius:9px;color:var(--grey);font-size:13px;font-weight:600;cursor:pointer;font-family:"IBM Plex Sans",sans-serif}
+  .h-week{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:18px 2px 8px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+  .h-week:first-child{margin-top:4px}
+  .h-week b{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+  .h-week span{font-size:12px;color:var(--grey);text-align:right}
+  .h-week.cur{border-bottom-color:var(--red)}
+  .h-week.cur b{color:var(--red)}
   .hfilter{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
   .hf-chip{flex:0 0 auto;background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;white-space:nowrap;font-family:"IBM Plex Sans",sans-serif}
   .hf-chip.sel{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -1024,6 +1053,7 @@
     <div class="backupwarn" id="backupWarn" style="display:none"></div>
     <div class="hfilter" id="histoFilter"></div>
     <div class="statbox" id="histoStatsBox" style="display:none"></div>
+    <div class="statbox recap" id="histoRecap" style="display:none"></div>
     <div id="histoList"></div>
 
     <div class="row-btns">
@@ -1245,8 +1275,12 @@
 var KEY="monProgMuscu_v3";
 var OLDKEY="monProgMuscu_v2";
 /* ---------- Version de l'application ---------- */
-var APP_VERSION="1.36.0";
+var APP_VERSION="1.37.0";
 var CHANGELOG=[
+ {v:"1.37.0",d:"2026-11-23",n:[
+   "Historique : récapitulatif par semaine, mois, trimestre et année (séances, temps, km, détail au toucher, comparaison avec la période d’avant)",
+   "Historique : la liste est séparée semaine par semaine, avec le bilan de chaque semaine"
+ ]},
  {v:"1.36.0",d:"2026-11-15",n:[
    "Composer ma séance : recherche d’un exercice par son nom, dans tous les groupes (sans se soucier des accents)",
    "Même recherche dans « Composer mon circuit » du HIIT"
@@ -5991,6 +6025,140 @@ function histoMatch(h,f){
   if(f.indexOf("act:")===0)return h.type==="act"&&h.label===f.slice(4);
   return true;
 }
+/* ---------- Récapitulatif par semaine, mois, trimestre, année ----------
+   Suit le filtre de l'historique (Tout, Muscu, HIIT, Course…). */
+var MOIS_L=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+var MOIS_C=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+var recapVoir=8;
+function debutPeriode(d,type){
+  d=new Date(d);
+  if(type==="s"){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x;}
+  if(type==="m")return new Date(d.getFullYear(),d.getMonth(),1);
+  if(type==="t")return new Date(d.getFullYear(),d.getMonth()-d.getMonth()%3,1);
+  return new Date(d.getFullYear(),0,1);
+}
+function periodePrec(x,type){
+  if(type==="s")return new Date(x.getFullYear(),x.getMonth(),x.getDate()-7);
+  if(type==="m")return new Date(x.getFullYear(),x.getMonth()-1,1);
+  if(type==="t")return new Date(x.getFullYear(),x.getMonth()-3,1);
+  return new Date(x.getFullYear()-1,0,1);
+}
+function clePer(x){return x.getFullYear()+"-"+x.getMonth()+"-"+x.getDate();}
+function libPeriode(x,type){
+  var auj=debutPeriode(new Date(),type),prec=periodePrec(auj,type);
+  var cur=clePer(x)===clePer(auj),avant=clePer(x)===clePer(prec);
+  var an=x.getFullYear()!==new Date().getFullYear()?" "+x.getFullYear():"";
+  if(type==="s"){
+    var f=new Date(x.getFullYear(),x.getMonth(),x.getDate()+6);
+    var j=function(z){return z.getDate()===1?"1er":String(z.getDate());};
+    var fin=j(f)+" "+MOIS_C[f.getMonth()]+(f.getFullYear()!==new Date().getFullYear()?" "+f.getFullYear():"");
+    var dates=x.getMonth()===f.getMonth()?(j(x)+" – "+fin):(j(x)+" "+MOIS_C[x.getMonth()]+" – "+fin);
+    if(cur||avant)return {t:cur?"Cette semaine":"Semaine dernière",s:dates,cur:cur};
+    return {t:"Du "+dates.replace(" – "," au "),s:"",cur:false};
+  }
+  if(type==="m"){var m=MOIS_L[x.getMonth()];m=m.charAt(0).toUpperCase()+m.slice(1)+an;return {t:cur?"Ce mois-ci":m,s:cur?m:"",cur:cur};}
+  if(type==="t"){var q=Math.floor(x.getMonth()/3)+1,mois=MOIS_C[x.getMonth()]+" – "+MOIS_C[x.getMonth()+2];return {t:(cur?"Ce trimestre":"T"+q+" "+x.getFullYear()),s:(cur?"T"+q+" · ":"")+mois,cur:cur};}
+  return {t:cur?"Cette année":String(x.getFullYear()),s:cur?String(x.getFullYear()):"",cur:cur};
+}
+function agreger(liste){
+  var a={n:0,muscu:0,hiit:0,dos:0,act:0,min:0,km:0,dplus:0,kcal:0,series:0,tonnage:0,acts:{}};
+  liste.forEach(function(h){
+    a.n++;a.kcal+=kcalEntree(h);
+    if(h.type==="act"){
+      a.act++;if(h.minutes)a.min+=h.minutes;if(h.distance)a.km+=h.distance;if(h.dplus)a.dplus+=h.dplus;
+      var l=h.label||"Activité",o=a.acts[l]||(a.acts[l]={n:0,km:0,min:0});o.n++;if(h.distance)o.km+=h.distance;if(h.minutes)o.min+=h.minutes;
+    }else{
+      if(h.sid==="HIIT")a.hiit++;else if(h.sid==="DOSX")a.dos++;else a.muscu++;
+      if(h.duration)a.min+=h.duration/60;
+      (h.items||[]).forEach(function(i){if(!i.done)return;a.series+=i.done;var v=parseKg(i.charge);if(v&&v>0)a.tonnage+=v*repsFromScheme(i.s)*i.done;});
+    }
+  });
+  return a;
+}
+function kmTxt(k){return String(Math.round(k*10)/10).replace(".",",")+"\u00a0km";}
+function mixTxt(a){
+  var b=[];
+  if(a.muscu)b.push(a.muscu+" muscu");
+  if(a.dos)b.push(a.dos+" dos");
+  if(a.hiit)b.push(a.hiit+" HIIT");
+  Object.keys(a.acts).sort(function(x,y){return a.acts[y].n-a.acts[x].n;}).forEach(function(l){
+    var o=a.acts[l];b.push(o.n+" "+l.toLowerCase()+(o.km?" ("+kmTxt(o.km)+")":""));
+  });
+  return b.join(" · ");
+}
+function renderRecap(vus){
+  var box=$("#histoRecap");if(!box)return;
+  if(!vus.length){box.style.display="none";return;}
+  box.style.display="block";
+  var type=["s","m","t","a"].indexOf(state.recapVue)>=0?state.recapVue:"s";
+  var noms={s:"Semaine",m:"Mois",t:"Trimestre",a:"Année"};
+  box.innerHTML="<div class='sb-title'>Récapitulatif"+(histoFiltre!=="tout"?" · "+esc(filtreLabel()):"")+"</div>";
+  var tabs=el("div","rc-tabs");
+  Object.keys(noms).forEach(function(k){
+    var b=el("button",k===type?"sel":"",noms[k]);
+    b.addEventListener("click",function(){state.recapVue=k;recapVoir=8;save();renderRecap(vus);});
+    tabs.appendChild(b);
+  });
+  box.appendChild(tabs);
+  // regroupe les entrées par période
+  var groupes={},plusAncien=null;
+  vus.forEach(function(h){
+    var x=debutPeriode(h.date,type),c=clePer(x);
+    (groupes[c]=groupes[c]||[]).push(h);
+    if(!plusAncien||x<plusAncien)plusAncien=x;
+  });
+  // toutes les périodes, de maintenant jusqu'à la plus ancienne (les creux s'affichent aussi)
+  var pers=[],x=debutPeriode(new Date(),type);
+  while(x>=plusAncien&&pers.length<600){pers.push(x);x=periodePrec(x,type);}
+  var aggs=pers.map(function(p){return agreger(groupes[clePer(p)]||[]);});
+  var maxMin=Math.max.apply(null,aggs.map(function(a){return a.min;}).concat([1]));
+  var maxN=Math.max.apply(null,aggs.map(function(a){return a.n;}).concat([1]));
+  pers.slice(0,recapVoir).forEach(function(p,i){
+    var a=aggs[i],lab=libPeriode(p,type),prev=aggs[i+1];
+    var row=el("div","rc-row"+(a.n?"":" vide"));
+    if(!a.n){
+      row.innerHTML="<div class='rc-top'><div class='rc-lab'>"+esc(lab.t)+(lab.s?"<span>"+esc(lab.s)+"</span>":"")+"</div><div class='rc-mix'>"+(lab.cur?"rien pour l’instant":"repos")+"</div></div>";
+      box.appendChild(row);return;
+    }
+    var h="<div class='rc-top'><div class='rc-lab'>"+esc(lab.t)+(lab.s?"<span>"+esc(lab.s)+"</span>":"")+"</div>";
+    h+="<div class='rc-num'>"+a.n+"<small>"+(a.n>1?"séances":"séance")+"</small></div>";
+    h+="<div class='rc-time'>"+(a.min?esc(fmtDur(a.min)):"—")+"</div></div>";
+    var pc=a.min?a.min/maxMin:a.n/maxN;
+    h+="<div class='rc-bar'><i style='width:"+Math.max(3,Math.round(pc*100))+"%'></i></div>";
+    var ev="";
+    if(prev&&i+1<pers.length&&!lab.cur){
+      var d=a.n-prev.n;
+      if(d>0)ev=" · <span class='up'>▲ "+d+"</span>";else if(d<0)ev=" · <span class='down'>▼ "+(-d)+"</span>";
+    }
+    h+="<div class='rc-mix'>"+esc(mixTxt(a))+ev+"</div>";
+    // détail au toucher
+    var det=[];
+    if(a.muscu)det.push(["Séances muscu",a.muscu]);
+    if(a.dos)det.push(["Routines dos",a.dos]);
+    if(a.hiit)det.push(["HIIT",a.hiit]);
+    Object.keys(a.acts).forEach(function(l){var o=a.acts[l];det.push([l,o.n+(o.km?" · "+kmTxt(o.km):"")+(o.min?" · "+fmtDur(o.min):"")]);});
+    if(a.min)det.push(["Temps total",fmtDur(a.min)]);
+    if(a.km)det.push(["Distance",kmTxt(a.km)+(a.dplus?" · D+ "+a.dplus+" m":"")]);
+    if(a.series)det.push(["Séries réalisées",a.series]);
+    if(a.tonnage)det.push(["Tonnage soulevé",(Math.round(a.tonnage/100)/10+" t").replace(".",",")]);
+    if(a.kcal)det.push(["Dépense estimée",fmtKcal(a.kcal)]);
+    if(type!=="s"){
+      var nbs=Math.max(1,Math.round(((type==="m"?30.4:type==="t"?91.3:365)/7)*10)/10);
+      if(lab.cur){var ecoules=(new Date()-p)/86400000;nbs=Math.max(1,ecoules/7);}
+      det.push(["Moyenne",(String(Math.round(a.n/nbs*10)/10).replace(".",","))+" séance"+(a.n/nbs>=2?"s":"")+" / semaine"]);
+    }
+    if(prev&&i+1<pers.length&&!lab.cur)det.push(["Période précédente",prev.n+" séance"+(prev.n>1?"s":"")+(prev.min?" · "+fmtDur(prev.min):"")]);
+    h+="<div class='rc-det'>"+det.map(function(r){return "<div><span>"+esc(r[0])+"</span><b>"+esc(String(r[1]))+"</b></div>";}).join("")+"</div>";
+    row.innerHTML=h;
+    row.addEventListener("click",function(){row.classList.toggle("open");});
+    box.appendChild(row);
+  });
+  if(pers.length>recapVoir){
+    var mb=el("button","rc-more","Voir plus ("+(pers.length-recapVoir)+" "+(type==="s"?"semaines":type==="m"?"mois":type==="t"?"trimestres":"années")+" avant)");
+    mb.addEventListener("click",function(){recapVoir+=8;renderRecap(vus);});
+    box.appendChild(mb);
+  }  box.appendChild(el("div","sb-foot","Touche une ligne pour le détail · ▲ ▼ : séances de plus ou de moins que la période d’avant"));
+}
 function renderHisto(){
   renderSrvState();
   renderBackupWarn();
@@ -6009,6 +6177,7 @@ function renderHisto(){
     : "";
   if(!state.history.length){
     renderHistoStats([]);
+    renderRecap([]);
     renderHistoFilter();
     list.appendChild(el("div","empty","Rien pour l'instant.<br>Termine une séance ou ajoute une activité, tout apparaîtra ici."));
     return;
@@ -6016,11 +6185,22 @@ function renderHisto(){
   renderHistoFilter();
   var vus=state.history.filter(function(h){return histoMatch(h,histoFiltre);});
   renderHistoStats(vus);
+  renderRecap(vus);
   if(!vus.length){
     list.appendChild(el("div","empty","Rien dans cette catégorie."));
     return;
   }
+  // une séparation par semaine, avec son bilan, pour mieux s'y retrouver
+  var semEnCours=clePer(debutPeriode(new Date(),"s")),semPrec=null,parSem={};
+  vus.forEach(function(h){var c=clePer(debutPeriode(h.date,"s"));(parSem[c]=parSem[c]||[]).push(h);});
   vus.forEach(function(h,idx){
+    var cSem=clePer(debutPeriode(h.date,"s"));
+    if(cSem!==semPrec){
+      semPrec=cSem;
+      var deb=debutPeriode(h.date,"s"),lb=libPeriode(deb,"s"),ag=agreger(parSem[cSem]);
+      var res=ag.n+" "+(ag.n>1?"séances":"séance")+(ag.min?" · "+fmtDur(ag.min):"")+(ag.km?" · "+kmTxt(ag.km):"");
+      list.appendChild(el("div","h-week"+(cSem===semEnCours?" cur":""),"<b>"+esc(lb.t)+"</b><span>"+(lb.s?esc(lb.s)+"<br>":"")+esc(res)+"</span>"));
+    }
     var isAct=h.type==="act";
     var card=el("div","h-card"+(isAct?" act":""));
     var head=el("div","h-head");
