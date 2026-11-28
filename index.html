@@ -1275,8 +1275,11 @@
 var KEY="monProgMuscu_v3";
 var OLDKEY="monProgMuscu_v2";
 /* ---------- Version de l'application ---------- */
-var APP_VERSION="1.37.0";
+var APP_VERSION="1.38.0";
 var CHANGELOG=[
+ {v:"1.38.0",d:"2026-11-28",n:[
+   "HIIT : nouvel exercice « Fente arrière + montée de genou » (même jambe, puis l’autre côté), avec schéma animé et ⚠ hallux"
+ ]},
  {v:"1.37.0",d:"2026-11-23",n:[
    "Historique : récapitulatif par semaine, mois, trimestre et année (séances, temps, km, détail au toucher, comparaison avec la période d’avant)",
    "Historique : la liste est séparée semaine par semaine, avec le bilan de chaque semaine"
@@ -2464,6 +2467,7 @@ var HIIT_LIB={
   {n:"Squat sumo",t:"Pieds larges, pointes ouvertes",g:"Pieds bien plus larges que les épaules, pointes à 45°. Descends entre tes jambes, talons ancrés. Intérieur des cuisses."},
   {n:"Squat pulse",t:"Petits rebonds en position basse",g:"En bas du squat, petits rebonds de 10-15 cm sans remonter complètement, talons ancrés. Brûlure express."},
   {n:"Fentes alternées",t:"Pied droit derrière : sur le cou-de-pied",g:"Grand pas en avant, genou arrière vers le sol, remonte, alterne. Hallux : pied droit derrière posé sur le cou-de-pied ou fente courte. Pied droit devant : libre."},
+  {n:"Fente arrière + montée de genou",t:"Fente arrière, genou haut même jambe, puis l’autre côté",w:"Hallux rigidus : en fente arrière, le pied droit se pose sur la pointe et plie le gros orteil. Fente courte, ou pose le dessus du pied ; arrête si ça tire. Monte le genou sans sauter.",g:"Recule la jambe droite en fente arrière, genou arrière vers le sol, buste droit. Pousse dans le talon avant pour remonter et enchaîne directement : genou droit monté à hauteur de hanche, bras opposé devant. Repose le pied, puis même chose jambe gauche. Alterne droite-gauche pendant tout l’effort, sans sauter."},
   {n:"Fentes latérales",t:"Pas sur le côté, pied à plat",g:"Grand pas sur le côté, fesses en arrière, jambe opposée tendue, pied à plat. Alterne. Ne déroule pas l’orteil."},
   {n:"Chaise au mur",t:"Cuisses parallèles, appui talons",g:"Dos au mur, cuisses parallèles, genoux 90°, poids dans les talons. Tiens en respirant."},
   {n:"Chaise au mur + bras",t:"Chaise + élévations bras",g:"En chaise au mur, monte et descends les bras tendus devant toi. Cuisses + épaules en même temps."},
@@ -3894,6 +3898,15 @@ S("hiit_box_step_up",{eq:[["box",150,72,34]],K:[{hip:[118,92],t:0,lf:[166,150],l
 /* ----- Fentes ----- */
 S("hiit_fentes_alternees",{K:[DEB_F,FENTE,DEB_F,FENTE2],ph:["Grand pas, genou vers le sol","Reviens","Change de jambe","Reviens"]});
 S("hiit_fentes_marchees",AN_SPECS.hiit_fentes_alternees);
+/* fente arrière puis montée du genou de la même jambe, puis l'autre côté */
+S("hiit_fente_arriere_montee_de_genou",{K:[
+  {hip:[88,128],t:8,lf:[128,184],lb:[40,184],tb:[50,189],af:[92,140],ab:[88,140]},
+  {hip:[128,92],t:0,lf:[130,184],lb:[172,138],af:[160,70],ab:[112,94]},
+  {hip:[128,92],t:0,lf:[132,184],lb:[126,184],af:[134,140],ab:[130,140]},
+  {hip:[88,128],t:8,lb:[128,184],lf:[40,184],tf:[50,189],af:[92,140],ab:[88,140]},
+  {hip:[128,92],t:0,lb:[126,184],lf:[172,138],ab:[160,70],af:[112,94]},
+  {hip:[128,92],t:0,lf:[132,184],lb:[126,184],af:[134,140],ab:[130,140]}],
+  ph:["Fente arrière","Genou haut, même jambe","Repose le pied","Fente arrière, autre jambe","Genou haut","Repose le pied"]});
 S("fentesm",AN_SPECS.hiit_fentes_alternees);
 S("bulg",{eq:[["banc",14,72,150]],K:[{hip:[120,100],t:0,lf:[152,184],lb:[62,144],tb:[50,147],af:[124,158],ab:[120,158]},{hip:[114,140],t:6,lf:[152,184],lb:[62,144],tb:[50,147],af:[124,190],ab:[120,190]}],s:{lb:-1},dyn:[["hv","af"]],hl:"dos",ph:["Descends sur la jambe avant","Remonte"]});
 S("hiit_fentes_bulgares",AN_SPECS.bulg);
