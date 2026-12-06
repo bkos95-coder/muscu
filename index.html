@@ -988,6 +988,9 @@
       <div class="frow">
         <div><label>Note (optionnel)</label><input type="text" id="actNote" placeholder="Ex : match gagné 6-4…"></div>
       </div>
+      <div class="frow">
+        <div><label>Calories de la montre (optionnel)</label><input type="text" inputmode="numeric" id="actKcal" placeholder="Sinon estimées par l’appli"></div>
+      </div>
       <div class="row-btns" style="margin:4px 0 0">
         <button class="btn ghost" id="actCancel">Annuler</button>
         <button class="btn red" id="actSave">Enregistrer</button>
@@ -1275,8 +1278,12 @@
 var KEY="monProgMuscu_v3";
 var OLDKEY="monProgMuscu_v2";
 /* ---------- Version de l'application ---------- */
-var APP_VERSION="1.39.0";
+var APP_VERSION="1.40.0";
 var CHANGELOG=[
+ {v:"1.40.0",d:"2026-12-06",n:[
+   "Historique ▸ Importer : un fichier d’activités préparé avec Claude (capture de ta montre) s’ajoute à l’historique sans rien effacer, et une activité déjà présente n’est pas ajoutée deux fois",
+   "Activité : champ « Calories de la montre » facultatif, qui remplace l’estimation de l’appli"
+ ]},
  {v:"1.39.0",d:"2026-11-28",n:[
    "HIIT : 5 exercices combinés sans saut — fente arrière + coup de pied avant, squat + montée de genou, squat + coup de pied avant, fente latérale + montée de genou, genou au coude opposé debout",
    "Chacun avec son schéma animé et son ⚠ selon tes pathologies (dos, cervicales, hallux)"
@@ -1762,6 +1769,7 @@ function metSeance(h){
   return met;
 }
 function kcalEntree(h){
+  if(typeof h.kcal==="number"&&h.kcal>0)return h.kcal; // calories données par la montre
   var kg=poidsA(h.date),kcal=0;
   if(h.type==="act"){
     var min=h.minutes||0;if(!min)return 0;
@@ -4845,6 +4853,7 @@ $("#tplImpFile").addEventListener("change",function(){
   r.onload=function(){
     var p=null;try{p=JSON.parse(r.result);}catch(e){}
     if(p&&Array.isArray(p.history)&&!p.modeles)alert("Ce fichier est une sauvegarde complète : importe-le depuis Historique ▸ Importer.");
+    else if(p&&(p.type==="muscu-activites"||Array.isArray(p.activites)))importerActivites(p);
     else if(!p)alert("Fichier illisible : ce n’est pas un fichier de modèles valide.");
     else importerModeles(p);
     champ.value="";
@@ -5120,7 +5129,7 @@ $("#addActBtn").addEventListener("click",function(){
   if(f.classList.contains("open")){
     $("#actDate").value=new Date().toISOString().slice(0,10);
     actSel="";dureeAuto=false;renderChips();
-    $("#actName").value="";$("#actMin").value="";$("#actNote").value="";
+    $("#actName").value="";$("#actMin").value="";$("#actNote").value="";if($("#actKcal"))$("#actKcal").value="";
     if($("#actH"))$("#actH").value="";
     if($("#actS"))$("#actS").value="";
     if($("#actDist"))$("#actDist").value="";
@@ -5154,6 +5163,8 @@ $("#actSave").addEventListener("click",function(){
     dplus:(isNaN(dplus)||dplus<=0)?null:dplus,
     note:$("#actNote").value.trim()
   };
+  var kc=parseInt((($("#actKcal")||{}).value||"").replace(/\s/g,""),10);
+  if(kc>0&&kc<10000)entry.kcal=kc;
   state.history.unshift(entry);
   state.history.sort(function(a,b){return a.date<b.date?1:-1;});
   save();
@@ -5437,6 +5448,49 @@ function renderBackupWarn(){
     box.style.display="none";
   }
 }
+/* Import d'activités préparées avec Claude (capture de montre…) : AJOUTE à l'historique, n'efface rien.
+   {"type":"muscu-activites","version":1,"activites":[{"activite":"Randonnée","date":"2026-12-06T12:33",
+     "duree":"3:02:34" ou "minutes":182.6,"distance":7.92,"dplus":557,"kcal":1089,"note":"…"}]} */
+function dureeEnMin(v){
+  if(typeof v==="number")return v>0?v:null;
+  if(typeof v!=="string")return null;
+  var p=v.trim().split(":").map(function(x){return parseFloat(x.replace(",","."));});
+  if(p.some(isNaN))return null;
+  var m=p.length===3?p[0]*60+p[1]+p[2]/60:p.length===2?p[0]+p[1]/60:p[0];
+  return m>0?m:null;
+}
+function importerActivites(p){
+  var liste=Array.isArray(p.activites)?p.activites:[],ok=[],notes=[];
+  liste.forEach(function(a,i){
+    if(!a||typeof a!=="object"){notes.push("Ligne "+(i+1)+" illisible : ignorée");return;}
+    var lab=String(a.activite||a.label||"").trim().slice(0,40);
+    var d=new Date(a.date||"");
+    if(!lab||isNaN(d)){notes.push("Ligne "+(i+1)+" : activité ou date manquante, ignorée");return;}
+    var pr=ACT_PRESETS.filter(function(x){return normNom(x)===normNom(lab);})[0];if(pr)lab=pr;
+    var min=dureeEnMin(a.duree!==undefined?a.duree:a.minutes);
+    var dist=parseFloat(String(a.distance||"").replace(",","."));
+    var dp=parseInt(a.dplus,10),kc=parseInt(a.kcal,10);
+    var e={type:"act",date:d.toISOString(),label:lab,minutes:min?Math.round(min*100)/100:null,
+      distance:dist>0?Math.round(dist*100)/100:null,dplus:dp>0?dp:null,note:String(a.note||"").slice(0,200)};
+    if(kc>0&&kc<10000)e.kcal=kc;
+    var double=state.history.some(function(h){return h.type==="act"&&normNom(h.label||"")===normNom(lab)&&Math.abs(new Date(h.date)-d)<20*60000;})
+      ||ok.some(function(h){return h.label===lab&&Math.abs(new Date(h.date)-d)<20*60000;});
+    if(double){notes.push("« "+lab+" » du "+d.toLocaleDateString("fr-FR")+" : déjà dans l’historique, pas ajoutée deux fois");return;}
+    ok.push(e);
+  });
+  if(!ok.length){alert("Aucune activité à ajouter."+(notes.length?"\n\n"+notes.join("\n"):""));return;}
+  var msg="Ajouter "+(ok.length>1?ok.length+" activités":"cette activité")+" à ton historique ?\n\n"+ok.map(function(e){
+    var d=new Date(e.date);
+    return "• "+e.label+" · "+d.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+" "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+
+      (e.distance?" · "+String(e.distance).replace(".",",")+" km":"")+(e.minutes?" · "+fmtDur(e.minutes):"")+(e.dplus?" · D+ "+e.dplus+" m":"")+(e.kcal?" · "+e.kcal+" kcal":"");
+  }).join("\n")+"\n\nTes séances et réglages ne sont pas touchés."+(notes.length?"\n\nÀ noter :\n"+notes.join("\n"):"");
+  if(!confirm(msg))return;
+  ok.forEach(function(e){state.history.push(e);});
+  state.history.sort(function(a,b){return a.date<b.date?1:-1;});
+  save();sauvegardeServeur(state);
+  if(typeof renderHisto==="function")renderHisto();
+  toast(ok.length>1?ok.length+" activités ajoutées":"Activité ajoutée : "+ok[0].label);
+}
 $("#expBtn").addEventListener("click",function(){doExport(false);});
 $("#impBtn").addEventListener("click",function(){$("#impFile").click();});
 $("#impFile").addEventListener("change",function(){
@@ -5447,6 +5501,7 @@ $("#impFile").addEventListener("change",function(){
     try{
       var p=JSON.parse(r.result);
       if(p&&typeof p==="object"&&!Array.isArray(p.history)&&(p.type==="muscu-modeles"||Array.isArray(p.modeles))){importerModeles(p);return;}
+      if(p&&typeof p==="object"&&!Array.isArray(p.history)&&(p.type==="muscu-activites"||Array.isArray(p.activites))){importerActivites(p);return;}
       if(!p||typeof p!=="object"||!Array.isArray(p.history))throw new Error("format");
       if(!confirm("Importer cette sauvegarde ("+p.history.length+" entrées) ? Elle remplacera les données actuelles."))return;
       state.freq=p.freq||3;
