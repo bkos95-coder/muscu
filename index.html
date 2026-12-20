@@ -1278,8 +1278,11 @@
 var KEY="monProgMuscu_v3";
 var OLDKEY="monProgMuscu_v2";
 /* ---------- Version de l'application ---------- */
-var APP_VERSION="1.40.0";
+var APP_VERSION="1.41.0";
 var CHANGELOG=[
+ {v:"1.41.0",d:"2026-12-20",n:[
+   "Padel : dépense recalée (≈ 500 kcal pour 1 h 30 à 80 kg au lieu de 720), les pauses entre les points étant nombreuses en double ; les calories de la montre restent prioritaires"
+ ]},
  {v:"1.40.0",d:"2026-12-06",n:[
    "Historique ▸ Importer : un fichier d’activités préparé avec Claude (capture de ta montre) s’ajoute à l’historique sans rien effacer, et une activité déjà présente n’est pas ajoutée deux fois",
    "Activité : champ « Calories de la montre » facultatif, qui remplace l’estimation de l’appli"
@@ -1741,7 +1744,7 @@ function doneThisWeek(sessionId){
    kcal ≈ MET × poids (kg) × durée (h). MET : Compendium of Physical Activities ;
    course et marche selon la vitesse (équations ACSM) ; montée : poids × D+ × g / rendement 25 %.
    Ordre de grandeur, ±20 % : le but est de se donner une idée. */
-var MET_ACT={"Course":9.0,"Trail":9.0,"Marche":3.5,"Randonnée":5.3,"Vélo":7.5,"Padel":6.0,"Natation":6.0,"Étirements":2.3};
+var MET_ACT={"Course":9.0,"Trail":9.0,"Marche":3.5,"Randonnée":5.3,"Vélo":7.5,"Padel":4.2,"Natation":6.0,"Étirements":2.3};
 function poidsA(iso){
   var ws=(state.weights||[]).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
   if(!ws.length)return 80;
